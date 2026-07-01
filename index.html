@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Art Maker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #1a1a1a;
+    color: #e0e0e0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: #111;
+    border-bottom: 1px solid #2a2a2a;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #fff;
+    flex: 1;
+  }
+
+  .header-btn {
+    font-size: 13px;
+    padding: 5px 14px;
+    border-radius: 6px;
+    border: 1px solid #3a3a3a;
+    background: #222;
+    color: #e0e0e0;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .header-btn:hover { background: #2e2e2e; }
+  .header-btn.primary {
+    background: #4a7cf7;
+    border-color: #4a7cf7;
+    color: #fff;
+    font-weight: 500;
+  }
+  .header-btn.primary:hover { background: #3a6ce7; }
+
+  .workspace {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 200px;
+    flex-shrink: 0;
+    background: #161616;
+    border-right: 1px solid #2a2a2a;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+    gap: 20px;
+    overflow-y: auto;
+  }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #666;
+    margin-bottom: 8px;
+  }
+
+  /* Tools */
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tool-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 7px;
+    border: 1px solid #2e2e2e;
+    background: #222;
+    color: #ccc;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    transition: background 0.1s, border-color 0.1s;
+    position: relative;
+  }
+  .tool-btn:hover { background: #2a2a2a; border-color: #444; }
+  .tool-btn.active { background: #1e3a6e; border-color: #4a7cf7; color: #4a7cf7; }
+  .tool-btn title { display: none; }
+
+  /* Color picker */
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .active-color-swatch {
+    width: 38px;
+    height: 38px;
+    border-radius: 7px;
+    border: 2px solid #555;
+    cursor: pointer;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .active-color-swatch input[type="color"] {
+    position: absolute;
+    inset: -4px;
+    width: calc(100% + 8px);
+    height: calc(100% + 8px);
+    opacity: 0;
+    cursor: pointer;
+  }
+  .color-hex {
+    font-family: monospace;
+    font-size: 12px;
+    color: #aaa;
+    flex: 1;
+  }
+
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+  .swatch {
+    aspect-ratio: 1;
+    border-radius: 5px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.1s, border-color 0.1s;
+  }
+  .swatch:hover { transform: scale(1.15); border-color: #fff4; }
+  .swatch.selected { border-color: #fff; transform: scale(1.1); }
+
+  /* Canvas size */
+  .size-row { display: flex; gap: 6px; }
+  .size-btn {
+    flex: 1;
+    padding: 5px 0;
+    border-radius: 6px;
+    border: 1px solid #2e2e2e;
+    background: #222;
+    color: #ccc;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.1s;
+    text-align: center;
+  }
+  .size-btn:hover { background: #2a2a2a; }
+  .size-btn.active { background: #1e3a6e; border-color: #4a7cf7; color: #4a7cf7; }
+
+  /* Canvas area */
+  .canvas-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #111;
+    background-image:
+      linear-gradient(45deg, #1c1c1c 25%, transparent 25%),
+      linear-gradient(-45deg, #1c1c1c 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #1c1c1c 75%),
+      linear-gradient(-45deg, transparent 75%, #1c1c1c 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    position: relative;
+  }
+
+  #pixel-canvas {
+    cursor: crosshair;
+    image-rendering: pixelated;
+    border: 1px solid #333;
+  }
+
+  /* Eraser cursor when eraser active */
+  .eraser-cursor #pixel-canvas { cursor: cell; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #222;
+    border: 1px solid #3a3a3a;
+    color: #e0e0e0;
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .zoom-controls {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    display: flex;
+    gap: 4px;
+  }
+  .zoom-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid #333;
+    background: #1a1a1a;
+    color: #aaa;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.1s;
+  }
+  .zoom-btn:hover { background: #252525; color: #fff; }
+  .zoom-label {
+    font-size: 11px;
+    color: #555;
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+  }
+
+  .divider { border: none; border-top: 1px solid #2a2a2a; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✏️ Pixel Art Maker</h1>
+  <button class="header-btn" id="btn-clear">Clear</button>
+  <button class="header-btn" id="btn-grid">Grid: On</button>
+  <button class="header-btn primary" id="btn-export">Export PNG</button>
+</header>
+
+<div class="workspace">
+  <div class="sidebar">
+
+    <!-- Tools -->
+    <div>
+      <div class="section-label">Tool</div>
+      <div class="tools">
+        <button class="tool-btn active" data-tool="draw" title="Draw">✏️</button>
+        <button class="tool-btn" data-tool="fill" title="Fill">🪣</button>
+        <button class="tool-btn" data-tool="erase" title="Erase">⬜</button>
+        <button class="tool-btn" data-tool="pick" title="Eyedropper">🔬</button>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Active color -->
+    <div>
+      <div class="section-label">Color</div>
+      <div class="color-row">
+        <div class="active-color-swatch" id="active-swatch">
+          <input type="color" id="color-input" value="#4a7cf7">
+        </div>
+        <span class="color-hex" id="color-hex">#4a7cf7</span>
+      </div>
+      <div class="palette" id="palette"></div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Canvas size -->
+    <div>
+      <div class="section-label">Canvas size</div>
+      <div class="size-row">
+        <button class="size-btn active" data-size="16">16</button>
+        <button class="size-btn" data-size="32">32</button>
+        <button class="size-btn" data-size="64">64</button>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Recent colors -->
+    <div>
+      <div class="section-label">Recent</div>
+      <div class="palette" id="recent-palette"></div>
+    </div>
+
+  </div>
+
+  <div class="canvas-area" id="canvas-area">
+    <canvas id="pixel-canvas"></canvas>
+    <div class="zoom-controls">
+      <button class="zoom-btn" id="btn-zoom-out">−</button>
+      <span class="zoom-label" id="zoom-label">100%</span>
+      <button class="zoom-btn" id="btn-zoom-in">+</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PALETTE = [
+  '#000000','#ffffff','#ff0000','#ff6b00','#ffcc00',
+  '#00cc44','#0066ff','#8833ff','#ff33aa','#44dddd',
+  '#662200','#aa4400','#ddaa00','#006622','#003399',
+  '#440088','#882255','#336666','#888888','#cccccc',
+  '#ffaaaa','#ffddaa','#ffffaa','#aaffcc','#aaccff',
+  '#ddaaff','#ffaadd','#aaffff','#444444','#ff4444',
+];
+
+// State
+let gridSize = 16;
+let cellSize = 20;
+let showGrid = true;
+let currentTool = 'draw';
+let currentColor = '#4a7cf7';
+let pixels = [];
+let isDrawing = false;
+let recentColors = [];
+let zoom = 1;
+
+const canvas = document.getElementById('pixel-canvas');
+const ctx = canvas.getContext('2d');
+const colorInput = document.getElementById('color-input');
+const colorHex = document.getElementById('color-hex');
+const activeSwatch = document.getElementById('active-swatch');
+const toast = document.getElementById('toast');
+const zoomLabel = document.getElementById('zoom-label');
+
+function initPixels() {
+  pixels = Array.from({ length: gridSize }, () => Array(gridSize).fill(null));
+}
+
+function computeCellSize() {
+  const area = document.getElementById('canvas-area');
+  const maxW = area.clientWidth - 40;
+  const maxH = area.clientHeight - 40;
+  const base = Math.floor(Math.min(maxW, maxH) / gridSize);
+  cellSize = Math.max(4, Math.min(base, 40));
+}
+
+function applyZoom() {
+  const base = cellSize;
+  const zoomed = Math.round(base * zoom);
+  const size = zoomed * gridSize;
+  canvas.width = size;
+  canvas.height = size;
+  canvas.style.width = size + 'px';
+  canvas.style.height = size + 'px';
+  redraw();
+  zoomLabel.textContent = Math.round(zoom * 100) + '%';
+}
+
+function redraw() {
+  const zoomed = Math.round(cellSize * zoom);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      const color = pixels[r][c];
+      if (color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(c * zoomed, r * zoomed, zoomed, zoomed);
+      }
+    }
+  }
+
+  if (showGrid) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i <= gridSize; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * zoomed, 0);
+      ctx.lineTo(i * zoomed, canvas.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i * zoomed);
+      ctx.lineTo(canvas.width, i * zoomed);
+      ctx.stroke();
+    }
+  }
+}
+
+function getCellFromEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  const zoomed = Math.round(cellSize * zoom);
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const c = Math.floor(x / zoomed);
+  const r = Math.floor(y / zoomed);
+  if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) return null;
+  return { r, c };
+}
+
+function paintCell(r, c) {
+  if (currentTool === 'draw') {
+    pixels[r][c] = currentColor;
+    addRecent(currentColor);
+  } else if (currentTool === 'erase') {
+    pixels[r][c] = null;
+  }
+  redraw();
+}
+
+function floodFill(r, c, targetColor, fillColor) {
+  if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) return;
+  if (pixels[r][c] !== targetColor) return;
+  if (pixels[r][c] === fillColor) return;
+  pixels[r][c] = fillColor;
+  floodFill(r+1, c, targetColor, fillColor);
+  floodFill(r-1, c, targetColor, fillColor);
+  floodFill(r, c+1, targetColor, fillColor);
+  floodFill(r, c-1, targetColor, fillColor);
+}
+
+canvas.addEventListener('mousedown', e => {
+  const cell = getCellFromEvent(e);
+  if (!cell) return;
+  const { r, c } = cell;
+
+  if (currentTool === 'pick') {
+    const picked = pixels[r][c] || '#000000';
+    setColor(picked);
+    setTool('draw');
+    return;
+  }
+
+  if (currentTool === 'fill') {
+    const target = pixels[r][c];
+    if (target === currentColor) return;
+    floodFill(r, c, target, currentColor);
+    addRecent(currentColor);
+    redraw();
+    return;
+  }
+
+  isDrawing = true;
+  paintCell(r, c);
+});
+
+canvas.addEventListener('mousemove', e => {
+  if (!isDrawing) return;
+  const cell = getCellFromEvent(e);
+  if (!cell) return;
+  paintCell(cell.r, cell.c);
+});
+
+window.addEventListener('mouseup', () => { isDrawing = false; });
+
+// Touch support
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const cell = getCellFromEvent(touch);
+  if (!cell) return;
+  const { r, c } = cell;
+  if (currentTool === 'pick') { setColor(pixels[r][c] || '#000000'); setTool('draw'); return; }
+  if (currentTool === 'fill') {
+    const target = pixels[r][c];
+    if (target !== currentColor) { floodFill(r, c, target, currentColor); addRecent(currentColor); redraw(); }
+    return;
+  }
+  isDrawing = true;
+  paintCell(r, c);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!isDrawing) return;
+  const touch = e.touches[0];
+  const cell = getCellFromEvent(touch);
+  if (cell) paintCell(cell.r, cell.c);
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { isDrawing = false; });
+
+// Tools
+function setTool(tool) {
+  currentTool = tool;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+  document.getElementById('canvas-area').classList.toggle('eraser-cursor', tool === 'erase');
+}
+
+document.querySelectorAll('.tool-btn').forEach(btn => {
+  btn.addEventListener('click', () => setTool(btn.dataset.tool));
+});
+
+// Color
+function setColor(hex) {
+  currentColor = hex;
+  activeSwatch.style.background = hex;
+  colorInput.value = hex;
+  colorHex.textContent = hex;
+  document.querySelectorAll('#palette .swatch').forEach(s => {
+    s.classList.toggle('selected', s.dataset.color === hex);
+  });
+}
+
+colorInput.addEventListener('input', e => {
+  setColor(e.target.value);
+});
+
+activeSwatch.style.background = currentColor;
+
+// Palette
+const paletteEl = document.getElementById('palette');
+PALETTE.forEach(color => {
+  const s = document.createElement('div');
+  s.className = 'swatch';
+  s.dataset.color = color;
+  s.style.background = color;
+  if (color === currentColor) s.classList.add('selected');
+  s.addEventListener('click', () => setColor(color));
+  paletteEl.appendChild(s);
+});
+
+// Recent colors
+function addRecent(hex) {
+  if (recentColors[0] === hex) return;
+  recentColors = [hex, ...recentColors.filter(c => c !== hex)].slice(0, 10);
+  renderRecent();
+}
+
+function renderRecent() {
+  const el = document.getElementById('recent-palette');
+  el.innerHTML = '';
+  recentColors.forEach(color => {
+    const s = document.createElement('div');
+    s.className = 'swatch';
+    s.style.background = color;
+    s.addEventListener('click', () => setColor(color));
+    el.appendChild(s);
+  });
+}
+
+// Canvas size
+document.querySelectorAll('.size-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!confirm('Changing canvas size will clear your drawing. Continue?')) return;
+    gridSize = parseInt(btn.dataset.size);
+    document.querySelectorAll('.size-btn').forEach(b => b.classList.toggle('active', b === btn));
+    zoom = 1;
+    initPixels();
+    computeCellSize();
+    applyZoom();
+  });
+});
+
+// Grid toggle
+document.getElementById('btn-grid').addEventListener('click', function() {
+  showGrid = !showGrid;
+  this.textContent = 'Grid: ' + (showGrid ? 'On' : 'Off');
+  redraw();
+});
+
+// Clear
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (!confirm('Clear the canvas?')) return;
+  initPixels();
+  redraw();
+});
+
+// Export PNG
+document.getElementById('btn-export').addEventListener('click', () => {
+  // Draw without grid for export, at 1px per cell
+  const exportSize = Math.max(gridSize * 4, 256);
+  const scale = Math.floor(exportSize / gridSize);
+  const off = document.createElement('canvas');
+  off.width = gridSize * scale;
+  off.height = gridSize * scale;
+  const octx = off.getContext('2d');
+
+  // Transparent background
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      if (pixels[r][c]) {
+        octx.fillStyle = pixels[r][c];
+        octx.fillRect(c * scale, r * scale, scale, scale);
+      }
+    }
+  }
+
+  const link = document.createElement('a');
+  link.download = 'pixel-art.png';
+  link.href = off.toDataURL('image/png');
+  link.click();
+  showToast('PNG exported!');
+});
+
+// Zoom
+document.getElementById('btn-zoom-in').addEventListener('click', () => {
+  zoom = Math.min(zoom * 1.5, 8);
+  applyZoom();
+});
+document.getElementById('btn-zoom-out').addEventListener('click', () => {
+  zoom = Math.max(zoom / 1.5, 0.25);
+  applyZoom();
+});
+
+// Keyboard shortcuts
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'd') setTool('draw');
+  if (e.key === 'f') setTool('fill');
+  if (e.key === 'e') setTool('erase');
+  if (e.key === 'i') setTool('pick');
+  if (e.key === 'g') document.getElementById('btn-grid').click();
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); document.getElementById('btn-export').click(); }
+});
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// Init
+function init() {
+  initPixels();
+  computeCellSize();
+  applyZoom();
+  setColor(currentColor);
+}
+
+window.addEventListener('resize', () => {
+  computeCellSize();
+  applyZoom();
+});
+
+init();
+</script>
+</body>
+</html>
